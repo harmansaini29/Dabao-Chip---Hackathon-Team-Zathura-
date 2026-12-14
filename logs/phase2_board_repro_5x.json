@@ -1,0 +1,225 @@
+{
+  "port": "COM4",
+  "mode": "single_session_byte_paced",
+  "records": [
+    {
+      "case": "CONTROL",
+      "repeat": 1,
+      "run": 1,
+      "a": "0x11111111",
+      "b": "0x5dfbd3d1",
+      "ops": [
+        "xor"
+      ],
+      "python": "4ceac2c0",
+      "sim": "4ceac2c0",
+      "board": "4ceac2c0"
+    },
+    {
+      "case": "CONTROL",
+      "repeat": 2,
+      "run": 2,
+      "a": "0x11111111",
+      "b": "0x5dfbd3d1",
+      "ops": [
+        "xor"
+      ],
+      "python": "4ceac2c0",
+      "sim": "4ceac2c0",
+      "board": "4ceac2c0"
+    },
+    {
+      "case": "CONTROL",
+      "repeat": 3,
+      "run": 3,
+      "a": "0x11111111",
+      "b": "0x5dfbd3d1",
+      "ops": [
+        "xor"
+      ],
+      "python": "4ceac2c0",
+      "sim": "4ceac2c0",
+      "board": "4ceac2c0"
+    },
+    {
+      "case": "CONTROL",
+      "repeat": 4,
+      "run": 4,
+      "a": "0x11111111",
+      "b": "0x5dfbd3d1",
+      "ops": [
+        "xor"
+      ],
+      "python": "4ceac2c0",
+      "sim": "4ceac2c0",
+      "board": "4ceac2c0"
+    },
+    {
+      "case": "CONTROL",
+      "repeat": 5,
+      "run": 5,
+      "a": "0x11111111",
+      "b": "0x5dfbd3d1",
+      "ops": [
+        "xor"
+      ],
+      "python": "4ceac2c0",
+      "sim": "4ceac2c0",
+      "board": "4ceac2c0"
+    },
+    {
+      "case": "FAILING",
+      "repeat": 1,
+      "run": 6,
+      "a": "0x2c4a3698",
+      "b": "0x5dfbd3d1",
+      "ops": [
+        "xor"
+      ],
+      "python": "71b1e549",
+      "sim": "2c4a3549",
+      "board": "none"
+    },
+    {
+      "case": "FAILING",
+      "repeat": 2,
+      "run": 7,
+      "a": "0x2c4a3698",
+      "b": "0x5dfbd3d1",
+      "ops": [
+        "xor"
+      ],
+      "python": "71b1e549",
+      "sim": "2c4a3549",
+      "board": "none"
+    },
+    {
+      "case": "FAILING",
+      "repeat": 3,
+      "run": 8,
+      "a": "0x2c4a3698",
+      "b": "0x5dfbd3d1",
+      "ops": [
+        "xor"
+      ],
+      "python": "71b1e549",
+      "sim": "2c4a3549",
+      "board": "none"
+    },
+    {
+      "case": "FAILING",
+      "repeat": 4,
+      "run": 9,
+      "a": "0x2c4a3698",
+      "b": "0x5dfbd3d1",
+      "ops": [
+        "xor"
+      ],
+      "python": "71b1e549",
+      "sim": "2c4a3549",
+      "board": "none"
+    },
+    {
+      "case": "FAILING",
+      "repeat": 5,
+      "run": 10,
+      "a": "0x2c4a3698",
+      "b": "0x5dfbd3d1",
+      "ops": [
+        "xor"
+      ],
+      "python": "71b1e549",
+      "sim": "2c4a3549",
+      "board": "none"
+    }
+  ],
+  "raw_board_logs": [
+    {
+      "run": 1,
+      "case": "CONTROL",
+      "repeat": 1,
+      "words": [
+        "b1000100",
+        "4ceac2c0"
+      ],
+      "raw_text": "[console] bio rx 16 1\nINFO:bao1x_hal_service::servers::bio: DBG_Core0: 26 (services/bao1x-hal-service/src/servers/bio.rs:70)\nINFO:dabao_console::cmds::bio: timeout (apps-dabao/dabao-console/src/cmds/bio.rs:446)\nb1000100\n4ceac2c0\nOK\n"
+    },
+    {
+      "run": 2,
+      "case": "CONTROL",
+      "repeat": 2,
+      "words": [
+        "b1000200",
+        "4ceac2c0"
+      ],
+      "raw_text": "[console] bio rx 16 1\nINFO:bao1x_hal_service::servers::bio: DBG_Core0: 26 (services/bao1x-hal-service/src/servers/bio.rs:70)\nINFO:dabao_console::cmds::bio: timeout (apps-dabao/dabao-console/src/cmds/bio.rs:446)\nb1000200\n4ceac2c0\nOK\n"
+    },
+    {
+      "run": 3,
+      "case": "CONTROL",
+      "repeat": 3,
+      "words": [
+        "b1000300",
+        "4ceac2c0"
+      ],
+      "raw_text": "[console] bio rx 16 1\nINFO:bao1x_hal_service::servers::bio: DBG_Core0: 26 (services/bao1x-hal-service/src/servers/bio.rs:70)\nINFO:dabao_console::cmds::bio: timeout (apps-dabao/dabao-console/src/cmds/bio.rs:446)\nb1000300\n4ceac2c0\nOK\n"
+    },
+    {
+      "run": 4,
+      "case": "CONTROL",
+      "repeat": 4,
+      "words": [
+        "b1000400",
+        "4ceac2c0"
+      ],
+      "raw_text": "[console] bio rx 16 1\nINFO:bao1x_hal_service::servers::bio: DBG_Core0: 26 (services/bao1x-hal-service/src/servers/bio.rs:70)\nINFO:dabao_console::cmds::bio: timeout (apps-dabao/dabao-console/src/cmds/bio.rs:446)\nb1000400\n4ceac2c0\nOK\n"
+    },
+    {
+      "run": 5,
+      "case": "CONTROL",
+      "repeat": 5,
+      "words": [
+        "b1000500",
+        "4ceac2c0"
+      ],
+      "raw_text": "[console] bio rx 16 1\nINFO:bao1x_hal_service::servers::bio: DBG_Core0: 26 (services/bao1x-hal-service/src/servers/bio.rs:70)\nINFO:dabao_console::cmds::bio: timeout (apps-dabao/dabao-console/src/cmds/bio.rs:446)\nb1000500\n4ceac2c0\nOK\n"
+    },
+    {
+      "run": 6,
+      "case": "FAILING",
+      "repeat": 1,
+      "words": [
+        "b1000600"
+      ],
+      "raw_text": "[console] bio rx 16 1\nINFO:bao1x_hal_service::servers::bio: DBG_Core0: 14 (services/bao1x-hal-service/src/servers/bio.rs:70)\nINFO:dabao_console::cmds::bio: timeout (apps-dabao/dabao-console/src/cmds/bio.rs:446)\nb1000600\nOK\n"
+    },
+    {
+      "run": 7,
+      "case": "FAILING",
+      "repeat": 2,
+      "words": [],
+      "raw_text": "[console] bio rx 16 1\nINFO:bao1x_hal_service::servers::bio: DBG_Core0: 0 (services/bao1x-hal-service/src/servers/bio.rs:70)\nINFO:dabao_console::cmds::bio: timeout (apps-dabao/dabao-console/src/cmds/bio.rs:446)\nOK\n"
+    },
+    {
+      "run": 8,
+      "case": "FAILING",
+      "repeat": 3,
+      "words": [],
+      "raw_text": "[console] bio rx 16 1\nINFO:bao1x_hal_service::servers::bio: DBG_Core0: 0 (services/bao1x-hal-service/src/servers/bio.rs:70)\nINFO:dabao_console::cmds::bio: timeout (apps-dabao/dabao-console/src/cmds/bio.rs:446)\nOK\n"
+    },
+    {
+      "run": 9,
+      "case": "FAILING",
+      "repeat": 4,
+      "words": [],
+      "raw_text": "[console] bio rx 16 1\nINFO:bao1x_hal_service::servers::bio: DBG_Core0: 0 (services/bao1x-hal-service/src/servers/bio.rs:70)\nINFO:dabao_console::cmds::bio: timeout (apps-dabao/dabao-console/src/cmds/bio.rs:446)\nOK\n"
+    },
+    {
+      "run": 10,
+      "case": "FAILING",
+      "repeat": 5,
+      "words": [],
+      "raw_text": "[console] bio rx 16 1\nINFO:bao1x_hal_service::servers::bio: DBG_Core0: 0 (services/bao1x-hal-service/src/servers/bio.rs:70)\nINFO:dabao_console::cmds::bio: timeout (apps-dabao/dabao-console/src/cmds/bio.rs:446)\nOK\n"
+    }
+  ]
+}

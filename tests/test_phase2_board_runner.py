@@ -120,6 +120,59 @@ class TestPhase2BoardRunner(unittest.TestCase):
             self.assertEqual(payload["records"][0]["case"], "CONTROL")
             self.assertEqual(payload["records"][1]["case"], "FAILING")
 
+    def test_single_session_board_client_handles_partial_and_ok_responses(self) -> None:
+        m = bio_check.marker(1, 0)
+
+        class FakeSessionSerial:
+            def __init__(self, *_a, **_kw) -> None:
+                self.in_waiting = 0
+                self.written: list[bytes] = []
+                self.responses: list[bytes] = []
+                self.closed = False
+
+            def reset_input_buffer(self) -> None:
+                return None
+
+            def read(self, _n: int) -> bytes:
+                return b""
+
+            def flush(self) -> None:
+                return None
+
+            def close(self) -> None:
+                self.closed = True
+
+            def write(self, data: bytes) -> None:
+                self.written.append(data)
+                joined = b"".join(self.written[-16:])
+                if data.endswith(b"\n"):
+                    if joined.endswith(b"bio ready\n"):
+                        self.responses.extend([b"[console] bio ready\n", b"OK\n"])
+                    elif joined.endswith(b"bio pad\n"):
+                        self.responses.extend([b"[console] bio pad\n", b"SUCCESS\n"])
+                    elif joined.endswith(b"bio echo_off\n"):
+                        self.responses.extend([b"[console] bio echo_off\n", b"OK\n"])
+                    elif joined.endswith(b"bio reload\n"):
+                        self.responses.extend([b"[console] bio reload\n", b"BIO load successful\n"])
+                    elif joined.endswith(b"bio rx 16 1\n"):
+                        self.responses.extend([f"{m:08x}\n".encode(), b"4ceac2c0\n", b"OK\n"])
+                    elif b"bio " in data:
+                        self.responses.append(b"OK\n")
+
+            def readline(self) -> bytes:
+                return self.responses.pop(0) if self.responses else b""
+
+        with mock.patch("scripts.run_phase2_board.time.sleep"):
+            client = run_phase2_board.SingleSessionBoardClient(
+                "COM4", byte_delay=0.0, serial_factory=FakeSessionSerial
+            )
+            vals, raw = client.run(b"\x37\x11\x00\x00", 1, 1, "COM4")
+            client.close()
+
+        self.assertEqual(vals, [0x4CEAC2C0])
+        self.assertIn("4ceac2c0", raw)
+        self.assertTrue(client._ser.closed)
+
 
 if __name__ == "__main__":
     unittest.main()

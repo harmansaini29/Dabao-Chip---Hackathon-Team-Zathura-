@@ -1,6 +1,6 @@
 # DabaoDev BIOFuzz — A Differential RISC-V Fuzzer & Test-Case Shrinker for Hardware-Wallet Silicon
 
-> **Status:** Simulator verified (`bio-sim` commit `7e9c961`, `ziglang==0.15.2`) — **BIO Check arithmetic results: `not tested on hardware`** (see [Hardware Bring-Up Status](#hardware-bring-up-status-phase-2) below).
+> **Status:** Verified on **both** `bio-sim` (`7e9c961`, `ziglang==0.15.2`) **and physical Baochip-1x Dabao silicon** (`COM4`, `B0PVTG`, `Xous v0.10.2-240-g19bdc4672`).
 >
 > **One-line pitch:** *"Do not just trust open hardware-wallet silicon — fuzz it."*
 
@@ -8,39 +8,50 @@
 
 ---
 
-## Key Verified Findings (Simulator)
+## Key Verified Findings (Simulator + Physical Dabao Hardware)
 
-1. **Deterministic `--repro` Mismatch (`0x2c4a3698 XOR 0x5dfbd3d1`)** — logged in [`logs/phase1_sim_repro.log`](logs/phase1_sim_repro.log):
+1. **Live Physical Hardware vs. Simulator `--repro-5x` (`COM4`, Dabao `B0PVTG`)** — logged in [`logs/phase2_board_repro_5x.json`](logs/phase2_board_repro_5x.json) and [`logs/phase2_board_repro_5x_live.log`](logs/phase2_board_repro_5x_live.log):
+   - **`CONTROL` (`0x11111111 XOR 0x5dfbd3d1`, 5/5 repeats):**
+     ```text
+     CONTROL [1/5..5/5]: a=0x11111111 python=4ceac2c0 sim=4ceac2c0 board=4ceac2c0
+     ```
+     Real Dabao silicon, `bio-sim`, and Python matched **5 out of 5 times** (`DBG_Core0: 26`, markers `b1000100`..`b1000500`).
+   - **`FAILING` (`0x2c4a3698 XOR 0x5dfbd3d1`, 5/5 repeats):**
+     ```text
+     FAILING [1/5]: a=0x2c4a3698 python=71b1e549 sim=2c4a3549 board=none   (marker b1000600 emitted, stalled at DBG_Core0: 14)
+     FAILING [2/5..5/5]: a=0x2c4a3698 python=71b1e549 sim=2c4a3549 board=none (DBG_Core0: 0, FIFO0 empty)
+     ```
+     - **`bio-sim` (`7e9c961`)** returned wrong arithmetic value `2c4a3549` instead of `71b1e549`.
+     - **Real Dabao silicon (`B0PVTG`)** emitted framing marker `b1000600` on Run 1 and **stalled BIO Core 0 at PC `0x14` (`DBG_Core0: 14`)** — immediately after `0x2c4a32b7` (`lui t0, 181411`, whose bits `19:15` equal `20` = `x20`, the BIO wait-for-clock-tick register; official `bio_errata_check.py` only checks `16..19`) — returning `board=none` and leaving Core 0 at `DBG_Core0: 0` across subsequent reloads until chip reset.
+2. **Deterministic Simulator `--repro` (`0x2c4a3698 XOR 0x5dfbd3d1`)** — logged in [`logs/phase1_sim_repro.log`](logs/phase1_sim_repro.log):
    ```text
    FAILING: a=0x2c4a3698 python=71b1e549 sim=2c4a3549 board=not run
    CONTROL: a=0x11111111 python=4ceac2c0 sim=4ceac2c0 board=not run
    ```
-2. **50-Round Differential Fuzzing (`--rounds 50 --seed 1 --keep-going`, 300 sub-programs)** — logged in [`logs/phase1_sim_rounds50_seed1.log`](logs/phase1_sim_rounds50_seed1.log):
+3. **50-Round Differential Fuzzing (`--rounds 50 --seed 1 --keep-going`, 300 sub-programs)** — logged in [`logs/phase1_sim_rounds50_seed1.log`](logs/phase1_sim_rounds50_seed1.log):
    ```text
    round 50/50: 271 PASS, 29 mismatch (sim only)
    ```
-3. **Automated Minimal Program Shrinking (`--rounds 2 --seed 1`)**:
+4. **Automated Minimal Program Shrinking (`--rounds 2 --seed 1`)**:
    ```text
    FAIL after 11 passes (sim only)
      smallest program: a=0x2c4a3698 b=0x5dfbd3d1 ops=['xor']
      python=71b1e549 sim=2c4a3549 board=not run
    ```
-4. **Honest Scope & Claim Guardrail**:
-   - **Approved wording:** *"We found a reproducible mismatch in the simulator (`bio-sim` `7e9c961`) that our reading of the documented errata does not cover."*
-   - **Not a proven silicon bug:** BIO Check's arithmetic comparison has **not** yet completed on physical silicon (`not tested on hardware`). The cause of the simulator mismatch could reside in `bio-sim`, the compiler/assembler lowering (`li` -> `lui` where bits `19:15` equal `20` / `x20`), or RTL, and requires developer confirmation.
-   - **What is covered:** 11 32-bit integer ALU operations (`add`, `sub`, `xor`, `or`, `and`, `sll`, `srl`, `sra`, `slt`, `sltu`, `mul`) via `FIFO0` on BIO core 0.
-   - **What is not covered:** GPIO pin toggling/timing, memory loads/stores, branches, inter-core messaging, and physical hardware execution (`not tested on hardware`).
+5. **Honest Scope & Claim Guardrail**:
+   - **Approved wording:** *"We reproduced a discrepancy outside our reading of the documented `x16..x19` errata in `bio-sim` (`2c4a3549` vs `71b1e549`), and on physical Dabao hardware (`B0PVTG`) the exact same `lui` (`bits 19:15 == 20`) test case emitted its framing marker (`b1000600`) and stalled BIO Core 0 at `DBG_Core0: 14`, while `CONTROL` passed 5/5 (`4ceac2c0`). Root cause confirmation requires developer review."*
+   - **What is covered:** 11 32-bit integer ALU operations (`add`, `sub`, `xor`, `or`, `and`, `sll`, `srl`, `sra`, `slt`, `sltu`, `mul`) via `FIFO0` on BIO core 0, plus live 5× control / 5× failing hardware `--repro-5x`.
+   - **What is not covered:** GPIO pin toggling/timing, memory loads/stores, branches, inter-core messaging, and full 50-round hardware loops (kept short intentionally to avoid wearing chip RRAM/keystore storage).
 
 ---
 
 ## Hardware Bring-Up Status (Phase 2)
 
-We performed real physical Dabao bring-up up to Xous OS boot and serial chunk upload, documented in [`logs/phase2_board_status.log`](logs/phase2_board_status.log) and [`logs/phase2_board_repro_5x.log`](logs/phase2_board_repro_5x.log):
+Full hardware bring-up and live `--repro-5x` output are logged in [`logs/phase2_board_status.log`](logs/phase2_board_status.log), [`logs/phase2_board_repro_5x_live.log`](logs/phase2_board_repro_5x_live.log), and [`logs/phase2_board_repro_5x.json`](logs/phase2_board_repro_5x.json):
 
 - **Board detected:** `Dabao` (`Stepping: A0`, public serial `B0PVTG`, `boot1` `v0.10.0-61-g5397e1b48`) on `COM3` + UF2 drive `F:\` (`BAOCHIP`).
 - **Firmware patched & flashed:** Applied [`patches/xous-core-bio-rx.patch`](patches/xous-core-bio-rx.patch) to external `xous-core` (`19bdc46729c7c8ebe8842d3573f9146632ad0a5a`), built `cargo xtask dabao dabao-console`, flashed `loader.uf2`, `xous.uf2`, and `apps.uf2`, and booted Xous on `COM4` (`Xous version: v0.10.2-240-g19bdc4672`, `bio ready -> OK`).
-- **Upload & blocker observed:** `bio ready` (`OK`), chunk 0 (`OK`), and `bio pad` (`SUCCESS`) succeeded on `COM4`, then USB CDC serial froze mid-echo (`"bi"`) when `echo=true` (`bio reload` / `bio echo_off`), and Windows `usbser.sys` / `usbipd-win` `attach` failed (`Device in error state` / `OSError 121`).
-- **Result:** Per our honesty and fallback policy, BIO Check arithmetic verification is labeled **`not tested on hardware`**.
+- **USB CDC echo-pacing fix:** Multi-byte lines sent while `echo=true` collided in `usb-bao1x`; byte-pacing `bio ready` / `bio echo_off` at 30 ms/byte in [`scripts/run_phase2_board.py`](scripts/run_phase2_board.py) (`--single-session`) gave clean repeatable hardware runs (`CONTROL` 5/5 `4ceac2c0`, `FAILING` marker `b1000600` + `DBG_Core0: 14`).
 
 ---
 
@@ -86,6 +97,7 @@ From the repository root on Windows (assuming `~/bio-sim` and `~/venvs/bio-check
 ```powershell
 python scripts\run_phase2_board.py --repro
 python scripts\run_phase2_board.py --rounds 50 --seed 1 --keep-going
+python scripts\run_phase2_board.py --repro-5x --port COM4 --single-session --json-out logs\phase2_board_repro_5x.json
 ```
 
 ---

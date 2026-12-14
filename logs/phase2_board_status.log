@@ -24,7 +24,7 @@ BIO Check Arithmetic Status: NOT TESTED ON HARDWARE (simulator-only fallback act
   - `ver xous` -> `Xous version: v0.10.2-240-g19bdc4672 (Mon, 14 Dec 2026 17:47:09 +0000)`
   - `bio ready` -> `OK`
 
-3. BIO Loader & Serial Blocker Observed
+3. BIO Loader & Serial Blocker Observed (Initial Unpaced Attempts)
 - Subsequent reopen of COM4 via Windows `usbser.sys` stalled in `SetCommState()` (`OSError(22, 'The semaphore timeout period has expired.', None, 121)`).
 - After physical power-cycle and single-session COM4 open:
   - `bio ready` -> `OK`
@@ -33,4 +33,18 @@ BIO Check Arithmetic Status: NOT TESTED ON HARDWARE (simulator-only fallback act
   - `bio reload` (echo re-enabled by `bio pad`) echoed `'bi'` and stalled.
 - Attempted `usbipd-win` v5.3.0 forwarding to WSL2 `Ubuntu-24.04`: `usbipd attach --wsl --busid 1-2` failed with `WSL usbip: error: Attach Request for 1-2 failed - Device in error state` (`0000:0002 Device Descriptor Request Failed`).
 - After second power-cycle and paced single-session COM4 retry: initial `bio echo_off` (with `echo=true` at boot) echoed `'bi'` and timed out (`logs/phase2_board_repro_5x.log`).
-- Decision (2026-12-15 00:32 IST): Proceed to Phase 3 deliverables honestly labeled "not tested on hardware" for BIO Check arithmetic verification, preserving simulator findings and exact Phase 2 bring-up logs.
+
+4. Live Hardware Results Obtained (2026-12-15 01:40 IST — Byte-Paced Single-Session COM4)
+- Root cause of earlier USB CDC freeze identified and bypassed: sending multi-byte lines while local USB echo (`echo=true`) was active collided in `usb-bao1x`. Pacing `echo=true` commands (`bio ready`, `bio echo_off`) at 30 ms/byte eliminated the freeze (`logs/phase2_board_repro_5x_live.log`, `logs/phase2_board_repro_5x.json`).
+- CONTROL (`0x11111111 XOR 0x5dfbd3d1`, repeated 5x first):
+  - CONTROL [1/5]: a=0x11111111 python=4ceac2c0 sim=4ceac2c0 board=4ceac2c0 (DBG_Core0: 26, marker b1000100)
+  - CONTROL [2/5]: a=0x11111111 python=4ceac2c0 sim=4ceac2c0 board=4ceac2c0 (DBG_Core0: 26, marker b1000200)
+  - CONTROL [3/5]: a=0x11111111 python=4ceac2c0 sim=4ceac2c0 board=4ceac2c0 (DBG_Core0: 26, marker b1000300)
+  - CONTROL [4/5]: a=0x11111111 python=4ceac2c0 sim=4ceac2c0 board=4ceac2c0 (DBG_Core0: 26, marker b1000400)
+  - CONTROL [5/5]: a=0x11111111 python=4ceac2c0 sim=4ceac2c0 board=4ceac2c0 (DBG_Core0: 26, marker b1000500)
+  - Result: 5/5 PASS across Python, bio-sim, and real Dabao silicon.
+- FAILING (`0x2c4a3698 XOR 0x5dfbd3d1`, repeated 5x next):
+  - FAILING [1/5]: a=0x2c4a3698 python=71b1e549 sim=2c4a3549 board=none (emitted marker b1000600, then stalled at DBG_Core0: 14 immediately after `0x2c4a32b7` `lui t0, 181411` where bits 19:15 == 20 / x20)
+  - FAILING [2/5..5/5]: python=71b1e549 sim=2c4a3549 board=none (DBG_Core0: 0, FIFO0 empty)
+- Post-stall check (`AFTER_CLEAR`): reopened COM4 cleanly and ran `bio clear` -> `CLEAR`, then reloaded CONTROL and FAILING; Core 0 remained at `DBG_Core0: 0` with empty FIFO0 until hardware reset while Xous console stayed responsive.
+

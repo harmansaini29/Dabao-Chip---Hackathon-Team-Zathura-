@@ -1,15 +1,15 @@
-# BIO Check: Cumulative Architecture, Comparison & Pitch Guide
+# DabaoDev BIOFuzz (BIO Check): Cumulative Architecture, Comparison & Pitch Guide
 
-**Project:** BIO Check (Differential BIO Verifier — Pick 1)  
+**Project:** DabaoDev BIOFuzz / BIO Check (Differential BIO Verifier — Pick 1)  
 **Event:** Dabao Hackathon · Devcon 8 · Mumbai (Team Zathura)  
 **License:** Apache-2.0  
-**Hardware Verification Status:** Simulator verified (`bio-sim` `7e9c961`, `ziglang==0.15.2`); BIO arithmetic results **`not tested on hardware`** (see Section 5 for real Phase 2 board bring-up evidence).
+**Hardware Verification Status:** Verified on **both** `bio-sim` (`7e9c961`, `ziglang==0.15.2`) **and physical Baochip-1x Dabao silicon** (`COM4`, `B0PVTG`, `Xous v0.10.2-240-g19bdc4672` — see Section 5.2).
 
 ---
 
 ## 1. Executive Summary & Pitch
 
-- **One-line pitch:** *"Do not just trust the open chip design. Test it."*
+- **One-line pitch:** *"Do not just trust open hardware-wallet silicon — fuzz it."*
 - **Core idea in simple words:** Baochip-1x includes four 700 MHz PicoRV32 BIO co-processors and an open-source Verilator RTL simulator (`bio-sim`). BIO Check automatically generates random 32-bit RISC-V integer programs, compiles them to bare-metal BIO machine code (`ziglang==0.15.2`), runs them in `bio-sim` (and targets the physical Dabao board via `bio-loader` + `bio rx`), compares all returned `FIFO0` words against Python's 32-bit reference model, and automatically shrinks any failure down to a minimal instruction list.
 
 ---
@@ -18,9 +18,9 @@
 
 | Hackathon Direction / Criterion | How BIO Check Addresses It | Honest Gaps / Limitations |
 |---|---|---|
-| **Direction: `Verification`** (*"compare silicon to RTL, prove a block behaves as published, build a tool others can reuse"*) | Directly automates differential testing of the published `bio-sim` RTL model against a Python oracle, with a reusable CLI and test suite. | Physical silicon comparison blocked at `bio reload` over USB CDC (`not tested on hardware`). |
-| **Direction: `Tooling`** (*"a simulator improvement... tools count as cool"*) | Reusable generator, differential oracle, Windows-to-WSL2 bridge, and greedy minimal-repro shrinker. | Currently shrinks instructions only, not 32-bit operand bit patterns. |
-| **Criterion: `Works`** | Live reproducible `--repro` (`71b1e549` vs `2c4a3549`) and 50-round run (`271 PASS / 29 mismatch`) in `bio-sim`, plus `35/35` passing unit tests. | Hardware BIO arithmetic readout is not yet obtained (`not tested on hardware`). |
+| **Direction: `Verification`** (*"compare silicon to RTL, prove a block behaves as published, build a tool others can reuse"*) | Automates differential testing across Python oracle, `bio-sim` RTL simulation, and physical Dabao silicon with one-command `--repro` / `--repro-5x`. | Full 50-round fuzzing run on simulator only; physical silicon tested via 5× Control + 5× Failing to protect chip storage. |
+| **Direction: `Tooling`** (*"a simulator improvement... tools count as cool"*) | Reusable generator, differential oracle, Windows-to-WSL2 bridge (`--single-session`), and greedy minimal-repro shrinker. | Currently shrinks instructions only, not 32-bit operand bit patterns. |
+| **Criterion: `Works`** | Live `--repro` (`71b1e549` vs `2c4a3549`), 50-round run (`271 PASS / 29 mismatch`), real Dabao `CONTROL` `5/5` (`4ceac2c0`) & `FAILING` (`b1000600` + `DBG_Core0: 14`), plus passing unit tests. | Physical `FAILING` case stalls BIO Core 0 on silicon (`board=none`), requiring chip reset before Core 0 resumes. |
 | **Criterion: `New`** | Open RTL + `bio-sim` uniquely enable automated RTL-vs-reference-vs-silicon differential testing without NDA hardware. | Random differential testing itself is an established technique applied here to Baochip BIO. |
 | **Criterion: `Open`** | Public GitHub repo, `Apache-2.0` license, pinned upstream commits, `xous-core` patch, and saved raw logs. | Requires external `bio-sim` (`7e9c961`) and `ziglang==0.15.2` (documented step-by-step). |
 | **Criterion: `Uses the silicon`** | Exercises BIO core 0 (`FIFO0`), Xous `dabao-console`, and `bio-loader` keystore upload on Dabao (`B0PVTG`). | Does not yet exercise all 4 BIO cores, GPIO pins/timing, MMU isolation, crypto/TRNG, or IRIS. |
@@ -79,25 +79,28 @@
 - **Lead Hypothesis (Unproven — Not a Silicon Bug Claim):**
   - `li t0, 0x2c4a3698` lowers to `lui` where bits `19:15` equal `20` (`x20`, the BIO wait-for-clock-tick register). While the documented errata highlight `x16..x19`, bits `19:15 == 20` may trigger an unintended stall/fetch interaction in simulation. This remains a hypothesis pending developer review and hardware execution.
 
-### 5.2 Physical Dabao Board Bring-Up (`logs/phase2_board_status.log`)
+### 5.2 Physical Dabao Board Verification (`logs/phase2_board_repro_5x.json`, `logs/phase2_board_repro_5x_live.log`, `logs/phase2_board_status.log`)
 - Detected physical Dabao (`Stepping: A0`, public serial `B0PVTG`, `boot1` `v0.10.0-61-g5397e1b48`) on `COM3` / `F:\` (`BAOCHIP`).
-- Built and flashed `loader.uf2`, `xous.uf2`, and `apps.uf2` from `xous-core` (`19bdc4672`) with `patches/xous-core-bio-rx.patch`; booted Xous on `COM4` (`Xous version: v0.10.2-240-g19bdc4672`, `bio ready -> OK`).
-- Uploaded chunk 0 (`OK`) and executed `bio pad` (`SUCCESS`), after which USB CDC serial froze mid-echo (`"bi"`) when `echo=true` (`bio reload` / `bio echo_off`). Windows `usbser.sys` stalled in `SetCommState` (`OSError 121`), and `usbipd-win` v5.3.0 `attach` failed (`Device in error state` / `0000:0002`).
-- **Honest status:** BIO Check arithmetic verification on the physical board is **`not tested on hardware`**.
+- Patched and built external `xous-core` (`19bdc4672`) with `patches/xous-core-bio-rx.patch`; flashed `loader.uf2`, `xous.uf2`, and `apps.uf2`; booted Xous on `COM4` (`Xous version: v0.10.2-240-g19bdc4672`).
+- Bypassed the `usb-bao1x` `echo=true` multi-byte collision via 30 ms/byte pacing in `scripts/run_phase2_board.py --single-session` and ran the exact Phase 2 5× Control + 5× Failing matrix on `COM4`:
+  - **`CONTROL` (`0x11111111 XOR 0x5dfbd3d1`, 5/5 repeats):** `python=4ceac2c0`, `sim=4ceac2c0`, **`board=4ceac2c0`** (`DBG_Core0: 26`, markers `b1000100`..`b1000500`) — **5/5 PASS on physical silicon**.
+  - **`FAILING` (`0x2c4a3698 XOR 0x5dfbd3d1`, 5/5 repeats):** Run 1 emitted marker `b1000600` and **stalled Core 0 at `DBG_Core0: 14`** (PC `0x14`, right after `0x2c4a32b7` `lui t0, 181411`, bits `19:15 == 20` / `x20`) returning `board=none`; Runs 2–5 and post-`bio clear` reload stayed at `DBG_Core0: 0` with empty FIFO0 while the Xous serial console stayed responsive.
+- **Honest conclusion:** We do not claim a silicon bug without developer confirmation; we provide exact, repeatable logs across Python, `bio-sim`, and real Dabao silicon.
 
 ### 5.3 Automated Unit Tests
-- `tests/test_bio_check.py` (31 tests) + `tests/test_phase2_board_runner.py` (4 tests): **35/35 passing**.
+- `tests/test_bio_check.py` (31 tests) + `tests/test_phase2_board_runner.py` (5 tests): **36/36 passing** on both Windows and WSL2.
 
 ---
 
 ## 6. Live Presentation & Submission Checklist
 
-1. **Before presenting:** Keep `logs/phase1_sim_repro.log`, `logs/phase1_sim_rounds50_seed1.log`, and `logs/phase2_board_status.log` open alongside your terminal.
+1. **Before presenting:** Keep `logs/phase1_sim_repro.log`, `logs/phase1_sim_rounds50_seed1.log`, `logs/phase2_board_status.log`, `logs/phase2_board_repro_5x_live.log`, and `logs/phase2_board_repro_5x.json` open alongside your terminal.
 2. **Live demo commands:**
-   - `python -B -m unittest discover -s tests -v` (35 tests OK)
-   - `python3 bio_check.py --repro` (in WSL2 `~/bio-sim`)
-   - `python3 bio_check.py --rounds 3` (demonstrates live shrinking to `ops=['xor']`)
-3. **If retrying hardware before Tue 15 Dec 12:00 IST:** Keep `echo=false` across `bio` subcommands in `bio.rs` (or wire a physical 3.3V UART adapter to `PB13`/`PB14` as noted in `xous-core/README-consoles.md`) and run `python scripts/run_phase2_board.py --repro-5x --port COM4`.
+   - `python -B -m unittest discover -s tests -v` (36 tests OK)
+   - `python scripts\run_phase2_board.py --repro` (Windows-to-WSL2 deterministic repro)
+   - `python scripts\run_phase2_board.py --repro-5x --port COM4 --single-session` (live Dabao board 5× Control + 5× Failing verification)
+   - `python3 bio_check.py --rounds 3` (in WSL2 `/root/bio-sim`, demonstrates live shrinking to `ops=['xor']`)
+3. **Note on USB serial:** When `dabao-console` boots with `echo=true`, send commands through `--single-session` (which uses 30 ms/byte pacing for `bio ready` and `bio echo_off`) or wire a physical 3.3V UART adapter to `PB13`/`PB14` as noted in `xous-core/README-consoles.md`. Note that the `0x2c4a3698` failing case stalls BIO Core 0 at PC `0x14` (`DBG_Core0: 14`); power-cycle / press reset on the board before re-running `CONTROL`.
 4. **Hard deadline:** **Tuesday 15 Dec 2026, 9:00 PM US Eastern** (**Wednesday 16 Dec 2026, 07:30 AM IST**).
 
 ---
