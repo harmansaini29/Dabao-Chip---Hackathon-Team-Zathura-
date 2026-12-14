@@ -171,6 +171,7 @@ class TestPhase2BoardRunner(unittest.TestCase):
 
         self.assertEqual(vals, [0x4CEAC2C0])
         self.assertIn("4ceac2c0", raw)
+        self.assertNotIn(b"bio echo_off\n", b"".join(client._ser.written))
         self.assertTrue(client._ser.closed)
 
 

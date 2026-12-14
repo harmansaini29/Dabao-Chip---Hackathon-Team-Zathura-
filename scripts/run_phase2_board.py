@@ -251,16 +251,13 @@ class SingleSessionBoardClient:
             self._send_cmd(f"bio {b64}", ("OK", "SUCCESS"), f"chunk {idx}")
             time.sleep(0.2)
         if n_chunks < NUM_CHUNKS:
-            self._send_cmd("bio pad", ("SUCCESS",), "bio pad")
+            self._send_cmd("bio pad", ("SUCCESS",), "bio pad", paced=True)
             self._drain(0.4)
-        self._send_cmd("bio echo_off", ("OK",), "bio echo_off", paced=True)
-        self._drain(0.2)
-        self._send_cmd("bio reload", ("BIO load successful",), "bio reload")
+        # Keep echo=true commands byte-paced instead of issuing bio echo_off round-trips.
+        self._send_cmd("bio reload", ("BIO load successful",), "bio reload", paced=True)
         self._drain(0.4)
-        self._send_cmd("bio echo_off", ("OK",), "bio echo_off_rx", paced=True)
-        self._drain(0.2)
         self._ser.reset_input_buffer()
-        self._write_line("bio rx 16 1")
+        self._write_line("bio rx 16 1", paced=True)
         lines: list[str] = []
         end = time.time() + 8.0
         while time.time() < end:
