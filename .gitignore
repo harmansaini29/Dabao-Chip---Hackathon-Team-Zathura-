@@ -7,8 +7,8 @@ bio-loader/
 # Generated build and simulator artifacts
 sw/chk/
 configs/chk.jsonc
-build/
-target/
+/build/
+/target/
 *.bin
 *.elf
 *.uf2
@@ -31,5 +31,10 @@ Thumbs.db
 .env.*
 *.pem
 *.key
-*token*
-*secret*
+*.token
+.token*
+*token*.json
+secrets.*
+*.secrets
+*secret*.json
+*credentials*.json
