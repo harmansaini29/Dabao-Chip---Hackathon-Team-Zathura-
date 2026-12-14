@@ -1,0 +1,25 @@
+diff --git a/apps-dabao/dabao-console/src/cmds/bio.rs b/apps-dabao/dabao-console/src/cmds/bio.rs
+index 64a2124c8..26d4fbf7b 100644
+--- a/apps-dabao/dabao-console/src/cmds/bio.rs
++++ b/apps-dabao/dabao-console/src/cmds/bio.rs
+@@ -438,17 +438,17 @@ impl<'a> ShellCmdApi<'a> for BioLoader {
+             } else {
+                 Duration::from_secs(1)
+             };
+-            for _ in 0..iters {
++            'rx_loop: for _ in 0..iters {
+                 let start = std::time::Instant::now();
+                 while self.fifo.csr.rf(utralib::utra::bio_bdma::SFR_FLEVEL_PCLK_REGFIFO_LEVEL0) == 0 {
+                     // wait for entry
+                     if std::time::Instant::now().duration_since(start) > timeout {
+                         log::info!("timeout");
+-                        break;
++                        break 'rx_loop;
+                     }
+                 }
+                 let dat = self.fifo.csr.r(utralib::utra::bio_bdma::SFR_RXF0);
+-                log::info!("{:x?}", dat);
++                writeln!(ret, "{:08x}", dat).ok();
+             }
+             write!(ret, "OK").unwrap();
+             return Ok(Some(ret));

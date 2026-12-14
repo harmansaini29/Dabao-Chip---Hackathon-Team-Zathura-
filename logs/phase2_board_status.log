@@ -1,0 +1,36 @@
+Phase 2 Physical Dabao Board Bring-Up & Diagnostic Log
+Recorded: 2026-12-14 to 2026-12-15 IST
+BIO Check Arithmetic Status: NOT TESTED ON HARDWARE (simulator-only fallback active)
+
+1. Hardware & Port Discovery
+- Bootloader USB (VID:PID 1D50:6196): COM3 (USB Serial Device) + F:\ (BAOCHIP FAT32 UF2 drive)
+- Read-only boot1 `audit` / `bootwait check` on COM3:
+  - Board type reads as: Dabao
+  - Boot partition is: Ok(PrimaryPartition)
+  - Semver is: v0.10.0-61-g5397e1b48
+  - Description is: bao2-0 (Stepping: A0, Public serial number: B0PVTG)
+  - Next stage: key 2/2 (beta) -> 60060000
+  - bootwait is Enable
+
+2. Firmware Build & Flash (External WSL2 ~/xous-core, commit 19bdc46729c7c8ebe8842d3573f9146632ad0a5a)
+- Applied patches/xous-core-bio-rx.patch in apps-dabao/dabao-console/src/cmds/bio.rs
+- Built with `cargo xtask dabao dabao-console` (rustc 1.100.1 + riscv32imac-unknown-xous-elf):
+  - loader.uf2: 242,176 bytes (SHA256 0396407f0d8ce523b683a0c8b5c3310fcc12aa8d3f00940fe69064535a68b09e)
+  - xous.uf2:   2,393,600 bytes (SHA256 34b9ad247f9b611b179dd7c196ed0aa1fa7ba75293b218601fad7f37c99deb7d)
+  - apps.uf2:   607,744 bytes (SHA256 7a23379a08b7ab582415fe5af7bdf048f770084eb4c6f1df18dfe7dfc0dbe0b8)
+- User approved flashing; copied all 3 UF2 files to F:\ (BAOCHIP) and sent `boot\r` on COM3.
+- Board booted Xous OS and enumerated as USB\VID_1D50&PID_6197&MI_02 (COM4).
+- Verified live console response on COM4:
+  - `ver xous` -> `Xous version: v0.10.2-240-g19bdc4672 (Mon, 14 Dec 2026 17:47:09 +0000)`
+  - `bio ready` -> `OK`
+
+3. BIO Loader & Serial Blocker Observed
+- Subsequent reopen of COM4 via Windows `usbser.sys` stalled in `SetCommState()` (`OSError(22, 'The semaphore timeout period has expired.', None, 121)`).
+- After physical power-cycle and single-session COM4 open:
+  - `bio ready` -> `OK`
+  - chunk 0 (`bio <base64>`) -> `OK`
+  - `bio pad` -> `SUCCESS`
+  - `bio reload` (echo re-enabled by `bio pad`) echoed `'bi'` and stalled.
+- Attempted `usbipd-win` v5.3.0 forwarding to WSL2 `Ubuntu-24.04`: `usbipd attach --wsl --busid 1-2` failed with `WSL usbip: error: Attach Request for 1-2 failed - Device in error state` (`0000:0002 Device Descriptor Request Failed`).
+- After second power-cycle and paced single-session COM4 retry: initial `bio echo_off` (with `echo=true` at boot) echoed `'bi'` and timed out (`logs/phase2_board_repro_5x.log`).
+- Decision (2026-12-15 00:32 IST): Proceed to Phase 3 deliverables honestly labeled "not tested on hardware" for BIO Check arithmetic verification, preserving simulator findings and exact Phase 2 bring-up logs.
