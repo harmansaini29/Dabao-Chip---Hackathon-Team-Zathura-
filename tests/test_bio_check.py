@@ -389,6 +389,31 @@ class TestCheckerAndShrinking(unittest.TestCase):
             m_build.assert_called_with(tests, 0)
             m_sim.assert_called_with(1, 0, "build/bio_sim")
 
+    def test_check_with_port_invokes_run_board_and_populates_board_column(self):
+        args = types.SimpleNamespace(sim="build/bio_sim", port="COM99")
+        checker = bio_check.Checker(args)
+        tests = [
+            {"a": 0x2C4A3698, "b": 0x5DFBD3D1, "ops": ["xor"]},
+            {"a": 0x11111111, "b": 0x5DFBD3D1, "ops": ["xor"]},
+        ]
+
+        with mock.patch("bio_check.build") as m_build, \
+             mock.patch("bio_check.run_sim", return_value=[0xDEAD0000, 0x4CEAC2C0]) as m_sim, \
+             mock.patch("bio_check.run_board", return_value=[0x71B1E549, 0x4CEAC2C0]) as m_brd:
+            rows = checker.check(tests)
+
+        self.assertEqual(checker.run, 1)
+        m_build.assert_called_once_with(tests, 1)
+        m_sim.assert_called_once_with(2, 1, "build/bio_sim")
+        m_brd.assert_called_once_with(2, 1, "COM99")
+        self.assertEqual(
+            rows,
+            [
+                (tests[0], 0x71B1E549, 0xDEAD0000, 0x71B1E549),
+                (tests[1], 0x4CEAC2C0, 0x4CEAC2C0, 0x4CEAC2C0),
+            ],
+        )
+
     def test_bad_port_none_vs_port_set(self):
         t = {"a": 1, "b": 2, "ops": ["add"]}
         c_sim = bio_check.Checker(types.SimpleNamespace(sim="sim", port=None))
@@ -548,6 +573,95 @@ class TestMainCli(unittest.TestCase):
                 self.assertIn("FAIL after ", out)
                 self.assertIn("smallest program:", out)
                 self.assertIn("ops=['xor']", out)
+            finally:
+                os.chdir(old_cwd)
+
+    def test_main_repro_with_port(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            old_cwd = Path.cwd()
+            try:
+                os.chdir(tmp)
+                buf = io.StringIO()
+                with mock.patch("bio_check.build") as m_build, \
+                     mock.patch("bio_check.run_sim", side_effect=[[0xDEAD0000], [0x4CEAC2C0]]) as m_sim, \
+                     mock.patch("bio_check.run_board", side_effect=[[0x71B1E549], [0x4CEAC2C0]]) as m_brd, \
+                     mock.patch.object(sys, "argv", ["bio_check.py", "--repro", "--port", "COM99"]), \
+                     contextlib.redirect_stdout(buf):
+                    bio_check.main()
+
+                out = buf.getvalue()
+                self.assertEqual(m_build.call_count, 2)
+                self.assertEqual(m_sim.call_args_list, [mock.call(1, 1, "build/bio_sim"), mock.call(1, 2, "build/bio_sim")])
+                self.assertEqual(m_brd.call_args_list, [mock.call(1, 1, "COM99"), mock.call(1, 2, "COM99")])
+                self.assertIn("FAILING: a=0x2c4a3698 python=71b1e549 sim=dead0000 board=71b1e549", out)
+                self.assertIn("CONTROL: a=0x11111111 python=4ceac2c0 sim=4ceac2c0 board=4ceac2c0", out)
+            finally:
+                os.chdir(old_cwd)
+
+    def test_main_rounds_with_port_prints_sim_plus_board(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            old_cwd = Path.cwd()
+            try:
+                os.chdir(tmp)
+                current_tests = []
+
+                def fake_build(tests, run):
+                    current_tests.clear()
+                    current_tests.extend(tests)
+
+                def fake_expected_list(n, run, target):
+                    return [bio_check.expected(t) for t in current_tests]
+
+                buf = io.StringIO()
+                with mock.patch("bio_check.build", side_effect=fake_build), \
+                     mock.patch("bio_check.run_sim", side_effect=fake_expected_list) as m_sim, \
+                     mock.patch("bio_check.run_board", side_effect=fake_expected_list) as m_brd, \
+                     mock.patch.object(sys, "argv", ["bio_check.py", "--rounds", "1", "--seed", "1", "--port", "COM99"]), \
+                     contextlib.redirect_stdout(buf):
+                    bio_check.main()
+
+                out = buf.getvalue()
+                m_sim.assert_called_once_with(6, 1, "build/bio_sim")
+                m_brd.assert_called_once_with(6, 1, "COM99")
+                self.assertIn("round 1/1: 6 PASS, 0 mismatch (sim + board)", out)
+            finally:
+                os.chdir(old_cwd)
+
+    def test_main_rounds_with_port_board_mismatch_exits_1(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            old_cwd = Path.cwd()
+            try:
+                os.chdir(tmp)
+                current_tests = []
+
+                def fake_build(tests, run):
+                    current_tests.clear()
+                    current_tests.extend(tests)
+
+                def fake_sim(n, run, simcmd):
+                    return [bio_check.expected(t) for t in current_tests]
+
+                def fake_board(n, run, port):
+                    return [
+                        bio_check.expected(t) ^ (0x1 if "xor" in t["ops"] else 0)
+                        for t in current_tests
+                    ]
+
+                buf = io.StringIO()
+                with mock.patch("bio_check.build", side_effect=fake_build), \
+                     mock.patch("bio_check.run_sim", side_effect=fake_sim), \
+                     mock.patch("bio_check.run_board", side_effect=fake_board), \
+                     mock.patch.object(sys, "argv", ["bio_check.py", "--rounds", "2", "--seed", "1", "--port", "COM99"]), \
+                     contextlib.redirect_stdout(buf):
+                    with self.assertRaises(SystemExit) as ctx:
+                        bio_check.main()
+
+                self.assertEqual(ctx.exception.code, 1)
+                out = buf.getvalue()
+                self.assertIn("FAIL after ", out)
+                self.assertIn("(sim + board)", out)
+                self.assertIn("ops=['xor']", out)
+                self.assertNotIn("board=not run", out)
             finally:
                 os.chdir(old_cwd)
 
