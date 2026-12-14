@@ -1,0 +1,35 @@
+# External upstream repositories (kept out of this repo; see UPSTREAM_COMMITS.md)
+bio-sim/
+xous-core/
+baochip-1x/
+bio-loader/
+
+# Generated build and simulator artifacts
+sw/chk/
+configs/chk.jsonc
+build/
+target/
+*.bin
+*.elf
+*.uf2
+
+# Python environments, caches, and test artifacts
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Office / OS temporary files
+~$*.docx
+*.tmp
+.DS_Store
+Thumbs.db
+
+# Secrets, keys, and credentials (never commit)
+.env
+.env.*
+*.pem
+*.key
+*token*
+*secret*
