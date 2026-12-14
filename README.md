@@ -1,10 +1,10 @@
-# BIO Check — Differential BIO Verifier (Team Zathura)
+# DabaoDev BIOFuzz — A Differential RISC-V Fuzzer & Test-Case Shrinker for Hardware-Wallet Silicon
 
 > **Status:** Simulator verified (`bio-sim` commit `7e9c961`, `ziglang==0.15.2`) — **BIO Check arithmetic results: `not tested on hardware`** (see [Hardware Bring-Up Status](#hardware-bring-up-status-phase-2) below).
 >
-> **One-line pitch:** *"Do not just trust the open chip design. Test it."*
+> **One-line pitch:** *"Do not just trust open hardware-wallet silicon — fuzz it."*
 
-**BIO Check** is a differential verification tool for the **Baochip-1x Dabao** (`BIO` 4× PicoRV32 co-processor). Built for the **Dabao Hackathon · Devcon 8 · Mumbai** (`Verification` & `Tooling` directions), it automatically generates small random 32-bit RISC-V integer ALU programs, compiles them to bare-metal BIO binaries via `ziglang`, runs them against the open-source Verilator RTL simulator (`bio-sim`) and Python's 32-bit reference semantics, and greedily shrinks any failing program to a minimal reproducible test case.
+**DabaoDev BIOFuzz** (powered by [`bio_check.py`](bio_check.py)) is a differential verification and fuzzing engine for the **Baochip-1x Dabao** (`BIO` 4× PicoRV32 co-processor), built for open-source hardware-wallet and trusted-enclave silicon. Built for the **Dabao Hackathon · Devcon 8 · Mumbai** (`Verification` & `Tooling` directions), it automatically generates small random 32-bit RISC-V integer ALU programs, compiles them to bare-metal BIO binaries via `ziglang`, runs them against the open-source Verilator RTL simulator (`bio-sim`) and Python's 32-bit reference semantics, and greedily shrinks any failing program to a minimal reproducible test case.
 
 ---
 
